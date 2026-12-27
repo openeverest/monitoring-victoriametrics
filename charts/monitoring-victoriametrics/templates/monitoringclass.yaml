@@ -13,7 +13,7 @@ spec:
   description: Sends metrics to a VMAgent managed by the VictoriaMetrics Operator, through one VMPodScrape per component of every bound Instance.
   extensionManaged:
     requires:
-      metrics: true
+      metrics: {}
   authModes:
     - name: Anonymous
   destinationParametersSchema:

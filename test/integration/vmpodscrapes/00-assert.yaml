@@ -7,7 +7,7 @@ spec:
   controllerName: openeverest.io/monitoring-victoriametrics
   extensionManaged:
     requires:
-      metrics: true
+      metrics: {}
   authModes:
     - name: Anonymous
 status:
