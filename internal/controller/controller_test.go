@@ -31,9 +31,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	monitoringv1alpha1 "github.com/openeverest/openeverest/v2/api/monitoring/v1alpha1"
-	"github.com/openeverest/openeverest/v2/contract/monitoring"
+	"github.com/openeverest/openeverest/api/v2/contract/monitoring"
+	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	monitoringv1alpha1 "github.com/openeverest/openeverest/api/v2/monitoring/v1alpha1"
 )
 
 func TestClassReconcilerClaimsOurClass(t *testing.T) {

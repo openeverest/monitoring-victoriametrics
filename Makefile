@@ -18,8 +18,8 @@ GOLANGCI_LINT_VERSION ?= v2.14.0
 
 # CRDs of the openeverest core version pinned in go.mod, for the integration
 # tests.
-OPENEVEREST_MODULE = github.com/openeverest/openeverest/v2
-OPENEVEREST_CRDS = $$(go list -m -f '{{.Dir}}' $(OPENEVEREST_MODULE))/config/crd/bases
+OPENEVEREST_MODULE = github.com/openeverest/openeverest/api/v2
+OPENEVEREST_CRDS = $$(go list -m -f '{{.Dir}}' $(OPENEVEREST_MODULE))/crds
 # VictoriaMetrics Operator release whose CRDs the integration tests install.
 VM_OPERATOR_VERSION ?= v0.75.1
 VM_OPERATOR_CRDS = https://raw.githubusercontent.com/VictoriaMetrics/operator/$(VM_OPERATOR_VERSION)/config/crd/overlay/crd.descriptionless.yaml
