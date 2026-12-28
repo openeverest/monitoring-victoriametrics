@@ -1,10 +1,5 @@
 # monitoring-victoriametrics
 
-> [!WARNING]
-> **Pre-alpha.** OpenEverest v2 and its monitoring extensions are under active development.
-> CRD schemas, chart values and defaults change frequently, including in breaking ways, and
-> there is no supported upgrade path between versions yet. Not for production use.
-
 [![CI](https://github.com/openeverest/monitoring-victoriametrics/actions/workflows/ci.yaml/badge.svg?branch=main)](https://github.com/openeverest/monitoring-victoriametrics/actions/workflows/ci.yaml)
 [![Release](https://img.shields.io/github/v/release/openeverest/monitoring-victoriametrics)](https://github.com/openeverest/monitoring-victoriametrics/releases)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
