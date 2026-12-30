@@ -7,7 +7,7 @@ metadata:
     core.openeverest.io/instance: vm-it
     monitoring.openeverest.io/class: victoriametrics
   ownerReferences:
-    - apiVersion: monitoring.openeverest.io/v1alpha1
+    - apiVersion: monitoring.openeverest.io/v1
       kind: MonitoringBinding
       name: vm-it-vm-ab1f7bf1
       controller: true
@@ -48,7 +48,7 @@ metadata:
     core.openeverest.io/instance: vm-it
     monitoring.openeverest.io/class: victoriametrics
   ownerReferences:
-    - apiVersion: monitoring.openeverest.io/v1alpha1
+    - apiVersion: monitoring.openeverest.io/v1
       kind: MonitoringBinding
       name: vm-it-vm-ab1f7bf1
       controller: true
@@ -86,12 +86,12 @@ spec:
       (relabelConfigs[?targetLabel == 'openeverest_kind'] | [0].replacement): haproxy
       (length(relabelConfigs[?targetLabel == 'instance'])): 0
 ---
-apiVersion: monitoring.openeverest.io/v1alpha1
+apiVersion: monitoring.openeverest.io/v1
 kind: MonitoringBinding
 metadata:
   name: vm-it-vm-ab1f7bf1
   ownerReferences:
-    - apiVersion: core.openeverest.io/v1alpha1
+    - apiVersion: core.openeverest.io/v1
       kind: Instance
       name: vm-it
       controller: true
@@ -101,7 +101,7 @@ status:
   (conditions[?type == 'Configured'] | [0].reason): Configured
   (conditions[?type == 'Configured'] | [0].message): VMPodScrapes vm-it-vm-ab1f7bf1-engine, vm-it-vm-ab1f7bf1-proxy
 ---
-apiVersion: monitoring.openeverest.io/v1alpha1
+apiVersion: monitoring.openeverest.io/v1
 kind: MonitoringDestination
 metadata:
   name: vm-it

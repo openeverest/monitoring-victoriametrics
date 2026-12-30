@@ -108,7 +108,7 @@ jobs:
           \`\`\`bash
           helm install monitoring-victoriametrics \\
             oci://${REGISTRY}/${{ github.repository_owner }}/charts/monitoring-victoriametrics \\
-            --version ${VERSION} -n everest-system
+            --version ${VERSION} -n openeverest-system
           \`\`\`
           EOF
 

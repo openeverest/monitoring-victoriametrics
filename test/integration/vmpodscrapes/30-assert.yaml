@@ -3,7 +3,7 @@ kind: VMPodScrape
 metadata:
   name: vm-it-vm-ab1f7bf1-engine
 ---
-apiVersion: monitoring.openeverest.io/v1alpha1
+apiVersion: monitoring.openeverest.io/v1
 kind: MonitoringBinding
 metadata:
   name: vm-it-vm-ab1f7bf1

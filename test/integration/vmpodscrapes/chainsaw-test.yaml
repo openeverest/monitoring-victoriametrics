@@ -18,7 +18,7 @@ spec:
     - script:
         content: kubectl get monitoringclass,provider -o yaml
     - podLogs:
-        namespace: everest-system
+        namespace: openeverest-system
         selector: app.kubernetes.io/name=monitoring-victoriametrics
         tail: 100
   steps:
@@ -87,7 +87,7 @@ spec:
       try:
         - delete:
             ref:
-              apiVersion: monitoring.openeverest.io/v1alpha1
+              apiVersion: monitoring.openeverest.io/v1
               kind: MonitoringBinding
               name: vm-it-vm-ab1f7bf1
         - error:
