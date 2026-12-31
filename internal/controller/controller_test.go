@@ -31,9 +31,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	monitoringv1alpha1 "github.com/openeverest/openeverest/v2/api/monitoring/v1alpha1"
-	"github.com/openeverest/openeverest/v2/contract/monitoring"
+	"github.com/openeverest/openeverest/api/v2/contract/monitoring"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	monitoringv1 "github.com/openeverest/openeverest/api/v2/monitoring/v1"
 )
 
 func TestClassReconcilerClaimsOurClass(t *testing.T) {
@@ -44,7 +44,7 @@ func TestClassReconcilerClaimsOurClass(t *testing.T) {
 	errRejected := errors.New("status apply rejected")
 	tests := []struct {
 		name     string
-		class    *monitoringv1alpha1.MonitoringClass
+		class    *monitoringv1.MonitoringClass
 		applyErr error
 		want     *metav1.Condition
 	}{
@@ -52,14 +52,14 @@ func TestClassReconcilerClaimsOurClass(t *testing.T) {
 			name:  "class this controller serves",
 			class: testClass(),
 			want: &metav1.Condition{
-				Status: metav1.ConditionTrue, Reason: monitoringv1alpha1.ReasonAccepted, Message: "claimed by " + testControllerName, ObservedGeneration: 1,
+				Status: metav1.ConditionTrue, Reason: monitoringv1.ReasonAccepted, Message: "claimed by " + testControllerName, ObservedGeneration: 1,
 			},
 		},
 		{
 			name:  "a second class naming this controller",
 			class: secondClass,
 			want: &metav1.Condition{
-				Status: metav1.ConditionTrue, Reason: monitoringv1alpha1.ReasonAccepted, Message: "claimed by " + testControllerName, ObservedGeneration: 1,
+				Status: metav1.ConditionTrue, Reason: monitoringv1.ReasonAccepted, Message: "claimed by " + testControllerName, ObservedGeneration: 1,
 			},
 		},
 		{
@@ -90,9 +90,9 @@ func TestClassReconcilerClaimsOurClass(t *testing.T) {
 			_, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: client.ObjectKey{Name: tt.class.Name}})
 			require.ErrorIs(t, err, tt.applyErr)
 
-			class := &monitoringv1alpha1.MonitoringClass{}
+			class := &monitoringv1.MonitoringClass{}
 			require.NoError(t, c.Get(ctx, client.ObjectKey{Name: tt.class.Name}, class))
-			got := meta.FindStatusCondition(class.Status.Conditions, monitoringv1alpha1.MonitoringClassConditionAccepted)
+			got := meta.FindStatusCondition(class.Status.Conditions, monitoringv1.MonitoringClassConditionAccepted)
 			if tt.want == nil {
 				assert.Nil(t, got)
 				return
@@ -120,19 +120,19 @@ func TestDestinationReconcilerReportsReady(t *testing.T) {
 			name:       "labels to be selected by",
 			className:  "victoriametrics",
 			parameters: `{"vmPodScrapeLabels":{"vmagent":"main","team":"dba"}}`,
-			want:       &metav1.Condition{Status: metav1.ConditionTrue, Reason: string(monitoringv1alpha1.ReasonReady), Message: "VMPodScrapes are labelled team=dba,vmagent=main"},
+			want:       &metav1.Condition{Status: metav1.ConditionTrue, Reason: string(monitoringv1.ReasonReady), Message: "VMPodScrapes are labelled team=dba,vmagent=main"},
 		},
 		{
 			name:      "no parameters",
 			className: "victoriametrics",
-			want:      &metav1.Condition{Status: metav1.ConditionTrue, Reason: string(monitoringv1alpha1.ReasonReady), Message: "VMPodScrapes are labelled {}"},
+			want:      &metav1.Condition{Status: metav1.ConditionTrue, Reason: string(monitoringv1.ReasonReady), Message: "VMPodScrapes are labelled {}"},
 		},
 		{
 			name:       "parameters that cannot be rendered",
 			className:  "victoriametrics",
 			parameters: `{"interval":"often"}`,
 			want: &metav1.Condition{
-				Status: metav1.ConditionFalse, Reason: string(monitoringv1alpha1.ReasonReadyInvalidParameters),
+				Status: metav1.ConditionFalse, Reason: string(monitoringv1.ReasonReadyInvalidParameters),
 				Message: `interval "often" is not a Prometheus duration such as 30s or 1m`,
 			},
 		},
@@ -142,7 +142,7 @@ func TestDestinationReconcilerReportsReady(t *testing.T) {
 			parameters: `{"vmPodScrapeLabels":{"vmagent":"main"},"interval":"30 seconds"}`,
 			wasReady:   true,
 			want: &metav1.Condition{
-				Status: metav1.ConditionFalse, Reason: string(monitoringv1alpha1.ReasonReadyInvalidParameters),
+				Status: metav1.ConditionFalse, Reason: string(monitoringv1.ReasonReadyInvalidParameters),
 				Message: `interval "30 seconds" is not a Prometheus duration such as 30s or 1m`,
 			},
 		},
@@ -165,8 +165,8 @@ func TestDestinationReconcilerReportsReady(t *testing.T) {
 			dst.Spec.ClassRef.Name = tt.className
 			if tt.wasReady {
 				dst.Status.Conditions = []metav1.Condition{{
-					Type: monitoringv1alpha1.MonitoringDestinationConditionReady, Status: metav1.ConditionTrue, ObservedGeneration: 1,
-					Reason: string(monitoringv1alpha1.ReasonReady), Message: "VMPodScrapes are labelled vmagent=main", LastTransitionTime: metav1.Now(),
+					Type: monitoringv1.MonitoringDestinationConditionReady, Status: metav1.ConditionTrue, ObservedGeneration: 1,
+					Reason: string(monitoringv1.ReasonReady), Message: "VMPodScrapes are labelled vmagent=main", LastTransitionTime: metav1.Now(),
 				}}
 			}
 			c := newFakeClient(t, nil, testClass(), otherControllerClass(), dst)
@@ -175,9 +175,9 @@ func TestDestinationReconcilerReportsReady(t *testing.T) {
 			_, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: client.ObjectKey{Namespace: testNamespace, Name: "vm-prod"}})
 			require.NoError(t, err)
 
-			got := &monitoringv1alpha1.MonitoringDestination{}
+			got := &monitoringv1.MonitoringDestination{}
 			require.NoError(t, c.Get(ctx, client.ObjectKey{Namespace: testNamespace, Name: "vm-prod"}, got))
-			ready := meta.FindStatusCondition(got.Status.Conditions, monitoringv1alpha1.MonitoringDestinationConditionReady)
+			ready := meta.FindStatusCondition(got.Status.Conditions, monitoringv1.MonitoringDestinationConditionReady)
 			if tt.want == nil {
 				assert.Nil(t, ready)
 				return
@@ -194,13 +194,13 @@ func TestDestinationReconcilerReportsReady(t *testing.T) {
 func TestSourcesChanged(t *testing.T) {
 	t.Parallel()
 
-	withPhase := func(in *corev1alpha1.Instance, phase string) *corev1alpha1.Instance {
-		in.Status.Phase = corev1alpha1.InstancePhase(phase)
+	withPhase := func(in *oecorev1.Instance, phase string) *oecorev1.Instance {
+		in.Status.Phase = oecorev1.InstancePhase(phase)
 		return in
 	}
 	tests := []struct {
 		name     string
-		old, new *corev1alpha1.Instance
+		old, new *oecorev1.Instance
 		want     bool
 	}{
 		{
@@ -223,7 +223,7 @@ func TestSourcesChanged(t *testing.T) {
 		},
 		{
 			name: "sources first published",
-			old:  &corev1alpha1.Instance{},
+			old:  &oecorev1.Instance{},
 			new:  testInstance(),
 			want: true,
 		},
@@ -241,19 +241,19 @@ func TestSourcesChanged(t *testing.T) {
 func TestBindingsForInstanceAndDestination(t *testing.T) {
 	t.Parallel()
 
-	binding := func(name, instance, class string, mode corev1alpha1.MonitoringExecutionMode, controller types.UID) *monitoringv1alpha1.MonitoringBinding {
-		return &monitoringv1alpha1.MonitoringBinding{
+	binding := func(name, instance, class string, mode oecorev1.MonitoringExecutionMode, controller types.UID) *monitoringv1.MonitoringBinding {
+		return &monitoringv1.MonitoringBinding{
 			ObjectMeta: metav1.ObjectMeta{
 				Name: name, Namespace: testNamespace,
 				Labels: monitoring.BindingLabels(instance, name, "vm-prod", class),
 				OwnerReferences: []metav1.OwnerReference{{
-					APIVersion: "core.openeverest.io/v1alpha1", Kind: "Instance", Name: instance, UID: controller, Controller: new(true),
+					APIVersion: "core.openeverest.io/v1", Kind: "Instance", Name: instance, UID: controller, Controller: new(true),
 				}},
 			},
-			Spec: monitoringv1alpha1.MonitoringBindingSpec{ExecutionMode: mode},
+			Spec: monitoringv1.MonitoringBindingSpec{ExecutionMode: mode},
 		}
 	}
-	extension, provider := corev1alpha1.MonitoringExecutionModeExtensionManaged, corev1alpha1.MonitoringExecutionModeProviderManaged
+	extension, provider := oecorev1.MonitoringExecutionModeExtensionManaged, oecorev1.MonitoringExecutionModeProviderManaged
 	c := newFakeClient(t, nil,
 		testClass(),
 		binding("orders-vm", "orders", "victoriametrics", extension, "orders-uid"),

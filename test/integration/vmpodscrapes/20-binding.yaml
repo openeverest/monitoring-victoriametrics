@@ -1,6 +1,6 @@
 # The binding core materialises for the Instance's "vm" entry.
 # __INSTANCE_UID__ is replaced with the Instance's UID.
-apiVersion: monitoring.openeverest.io/v1alpha1
+apiVersion: monitoring.openeverest.io/v1
 kind: MonitoringBinding
 metadata:
   name: vm-it-vm-ab1f7bf1
@@ -10,7 +10,7 @@ metadata:
     monitoring.openeverest.io/destination: vm-it
     monitoring.openeverest.io/class: victoriametrics
   ownerReferences:
-    - apiVersion: core.openeverest.io/v1alpha1
+    - apiVersion: core.openeverest.io/v1
       kind: Instance
       name: vm-it
       uid: __INSTANCE_UID__

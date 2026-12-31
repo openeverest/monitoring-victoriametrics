@@ -1,4 +1,4 @@
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Provider
 metadata:
   name: vm-it
@@ -15,7 +15,7 @@ spec:
       haproxy:
         metrics: Native
 ---
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: vm-it
@@ -47,7 +47,7 @@ type: Opaque
 stringData:
   ca.crt: not-a-real-ca
 ---
-apiVersion: monitoring.openeverest.io/v1alpha1
+apiVersion: monitoring.openeverest.io/v1
 kind: MonitoringDestination
 metadata:
   name: vm-it

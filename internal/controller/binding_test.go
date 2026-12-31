@@ -46,10 +46,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 	"sigs.k8s.io/yaml"
 
-	common "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	monitoringv1alpha1 "github.com/openeverest/openeverest/v2/api/monitoring/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/monitoring"
+	common "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	monitoringv1 "github.com/openeverest/openeverest/api/v2/monitoring/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/monitoring"
 )
 
 // crdModels holds the OpenAPI models of the monitoring CRDs shipped with the
@@ -57,11 +57,11 @@ import (
 var crdModels = sync.OnceValues(loadCRDModels) //nolint:gochecknoglobals // parsed once per test binary
 
 func loadCRDModels() (map[string]*spec.Schema, error) {
-	out, err := exec.CommandContext(context.Background(), "go", "list", "-m", "-f", "{{.Dir}}", "github.com/openeverest/openeverest/v2").Output()
+	out, err := exec.CommandContext(context.Background(), "go", "list", "-m", "-f", "{{.Dir}}", "github.com/openeverest/openeverest/api/v2").Output()
 	if err != nil {
 		return nil, err
 	}
-	crds := os.DirFS(filepath.Join(strings.TrimSpace(string(out)), "config", "crd", "bases"))
+	crds := os.DirFS(filepath.Join(strings.TrimSpace(string(out)), "crds"))
 	models := map[string]*spec.Schema{}
 	for _, plural := range []string{"monitoringclasses", "monitoringdestinations", "monitoringbindings"} {
 		raw, err := fs.ReadFile(crds, "monitoring.openeverest.io_"+plural+".yaml")
@@ -104,17 +104,17 @@ func crdTypeConverter(t *testing.T) managedfields.TypeConverter { //nolint:iretu
 func newFakeClient(t *testing.T, funcs *interceptor.Funcs, objs ...client.Object) client.Client { //nolint:ireturn // the fake is used through the client interface
 	t.Helper()
 	s := runtime.NewScheme()
-	require.NoError(t, corev1alpha1.AddToScheme(s))
-	require.NoError(t, monitoringv1alpha1.AddToScheme(s))
+	require.NoError(t, oecorev1.AddToScheme(s))
+	require.NoError(t, monitoringv1.AddToScheme(s))
 	b := fake.NewClientBuilder().
 		WithScheme(s).
 		WithTypeConverters(crdTypeConverter(t), managedfields.NewDeducedTypeConverter()).
 		WithObjects(objs...).
 		WithStatusSubresource(
-			&corev1alpha1.Instance{},
-			&monitoringv1alpha1.MonitoringClass{},
-			&monitoringv1alpha1.MonitoringDestination{},
-			&monitoringv1alpha1.MonitoringBinding{},
+			&oecorev1.Instance{},
+			&monitoringv1.MonitoringClass{},
+			&monitoringv1.MonitoringDestination{},
+			&monitoringv1.MonitoringBinding{},
 		)
 	if funcs != nil {
 		b = b.WithInterceptorFuncs(*funcs)
@@ -130,29 +130,29 @@ func testController(c client.Client) monitoring.ClassController {
 	return monitoring.ClassController{Client: c, FieldOwner: FieldOwner, ControllerName: testControllerName}
 }
 
-func testClass() *monitoringv1alpha1.MonitoringClass {
-	return &monitoringv1alpha1.MonitoringClass{
+func testClass() *monitoringv1.MonitoringClass {
+	return &monitoringv1.MonitoringClass{
 		ObjectMeta: metav1.ObjectMeta{Name: "victoriametrics", Generation: 1},
-		Spec: monitoringv1alpha1.MonitoringClassSpec{
+		Spec: monitoringv1.MonitoringClassSpec{
 			ControllerName:   testControllerName,
-			ExtensionManaged: &monitoringv1alpha1.ExtensionManagedFulfilment{},
+			ExtensionManaged: &monitoringv1.ExtensionManagedFulfilment{},
 			AuthModes:        []common.AuthMode{{Name: common.AuthModeAnonymous}},
 		},
 	}
 }
 
 // otherControllerClass is a class claimed by another controller.
-func otherControllerClass() *monitoringv1alpha1.MonitoringClass {
+func otherControllerClass() *monitoringv1.MonitoringClass {
 	class := testClass()
 	class.Name = "victoriametrics-other"
 	class.Spec.ControllerName = "example.com/victoriametrics"
 	return class
 }
 
-func testDestination(parameters string) *monitoringv1alpha1.MonitoringDestination {
-	dst := &monitoringv1alpha1.MonitoringDestination{
+func testDestination(parameters string) *monitoringv1.MonitoringDestination {
+	dst := &monitoringv1.MonitoringDestination{
 		ObjectMeta: metav1.ObjectMeta{Name: "vm-prod", Namespace: testNamespace, Generation: 1},
-		Spec: monitoringv1alpha1.MonitoringDestinationSpec{
+		Spec: monitoringv1.MonitoringDestinationSpec{
 			ClassRef:       common.ObjectRef{Name: "victoriametrics"},
 			Authentication: common.Authentication{Mode: common.AuthModeAnonymous},
 		},
@@ -163,42 +163,42 @@ func testDestination(parameters string) *monitoringv1alpha1.MonitoringDestinatio
 	return dst
 }
 
-func testInstance(metrics ...corev1alpha1.MetricsEndpoint) *corev1alpha1.Instance {
-	return &corev1alpha1.Instance{
+func testInstance(metrics ...oecorev1.MetricsEndpoint) *oecorev1.Instance {
+	return &oecorev1.Instance{
 		ObjectMeta: metav1.ObjectMeta{Name: "orders", Namespace: testNamespace},
-		Spec:       corev1alpha1.InstanceSpec{ProviderRef: common.ObjectRef{Name: "percona-xtradb-cluster"}},
-		Status: corev1alpha1.InstanceStatus{Monitoring: &corev1alpha1.InstanceMonitoringStatus{
-			Sources: &corev1alpha1.MonitoringSources{
+		Spec:       oecorev1.InstanceSpec{ProviderRef: common.ObjectRef{Name: "percona-xtradb-cluster"}},
+		Status: oecorev1.InstanceStatus{Monitoring: &oecorev1.InstanceMonitoringStatus{
+			Sources: &oecorev1.MonitoringSources{
 				Identity:    testIdentity(),
-				Credentials: []corev1alpha1.MonitoringCredential{{Profile: "metrics", SecretRef: common.SecretRef{Name: "orders-monitoring-metrics"}}},
+				Credentials: []oecorev1.MonitoringCredential{{Profile: "metrics", SecretRef: common.SecretRef{Name: "orders-monitoring-metrics"}}},
 				Metrics:     metrics,
 			},
 		}},
 	}
 }
 
-func engineEndpoint() corev1alpha1.MetricsEndpoint {
-	return corev1alpha1.MetricsEndpoint{
+func engineEndpoint() oecorev1.MetricsEndpoint {
+	return oecorev1.MetricsEndpoint{
 		Component: "engine", Kind: "mysql", PodSelector: engineSelector(), Port: intstr.FromString("metrics"),
-		Auth: &corev1alpha1.MetricsEndpointAuth{CredentialProfile: "metrics"},
+		Auth: &oecorev1.MetricsEndpointAuth{CredentialProfile: "metrics"},
 	}
 }
 
-func proxyEndpoint() corev1alpha1.MetricsEndpoint {
-	return corev1alpha1.MetricsEndpoint{
+func proxyEndpoint() oecorev1.MetricsEndpoint {
+	return oecorev1.MetricsEndpoint{
 		Component: "proxy", Kind: "haproxy", Port: intstr.FromInt32(8404),
-		PodSelector: map[string]string{monitoringv1alpha1.BindingInstanceLabel: "orders", "app.kubernetes.io/component": "haproxy"},
+		PodSelector: map[string]string{monitoringv1.BindingInstanceLabel: "orders", "app.kubernetes.io/component": "haproxy"},
 	}
 }
 
 func acceptedCondition(generation int64) metav1.Condition {
 	return metav1.Condition{
-		Type: monitoringv1alpha1.MonitoringBindingConditionAccepted, Status: metav1.ConditionTrue, Reason: monitoringv1alpha1.ReasonAccepted,
+		Type: monitoringv1.MonitoringBindingConditionAccepted, Status: metav1.ConditionTrue, Reason: monitoringv1.ReasonAccepted,
 		ObservedGeneration: generation, LastTransitionTime: metav1.Now(),
 	}
 }
 
-func acceptedBinding() *monitoringv1alpha1.MonitoringBinding {
+func acceptedBinding() *monitoringv1.MonitoringBinding {
 	b := testBinding()
 	b.Status.Conditions = []metav1.Condition{acceptedCondition(1)}
 	return b
@@ -214,7 +214,7 @@ func reconcileBinding(t *testing.T, c client.Client) ctrl.Result {
 
 func bindingCondition(t *testing.T, c client.Client, condType string) *metav1.Condition {
 	t.Helper()
-	b := &monitoringv1alpha1.MonitoringBinding{}
+	b := &monitoringv1.MonitoringBinding{}
 	require.NoError(t, c.Get(t.Context(), client.ObjectKey{Namespace: testNamespace, Name: testBindingName}, b))
 	return meta.FindStatusCondition(b.Status.Conditions, condType)
 }
@@ -243,9 +243,9 @@ func ownedVMPodScrape(name string, ownerUID types.UID) *unstructured.Unstructure
 	u.SetKind("VMPodScrape")
 	u.SetNamespace(testNamespace)
 	u.SetName(name)
-	u.SetLabels(map[string]string{monitoringv1alpha1.BindingInstanceLabel: "orders", monitoringv1alpha1.BindingClassLabel: "victoriametrics"})
+	u.SetLabels(map[string]string{monitoringv1.BindingInstanceLabel: "orders", monitoringv1.BindingClassLabel: "victoriametrics"})
 	u.SetOwnerReferences([]metav1.OwnerReference{{
-		APIVersion: "monitoring.openeverest.io/v1alpha1", Kind: "MonitoringBinding", Name: name, UID: ownerUID, Controller: new(true),
+		APIVersion: "monitoring.openeverest.io/v1", Kind: "MonitoringBinding", Name: name, UID: ownerUID, Controller: new(true),
 	}})
 	return u
 }
@@ -276,12 +276,12 @@ func TestReconcileAppliesVMPodScrapesAndReportsConfigured(t *testing.T) {
 	require.Len(t, proxy.Spec.PodMetricsEndpoints, 1)
 	assert.Equal(t, int32(8404), proxy.Spec.PodMetricsEndpoints[0].PortNumber)
 
-	configured := bindingCondition(t, c, monitoringv1alpha1.MonitoringBindingConditionConfigured)
+	configured := bindingCondition(t, c, monitoringv1.MonitoringBindingConditionConfigured)
 	require.NotNil(t, configured)
 	assert.Equal(t, metav1.ConditionTrue, configured.Status)
-	assert.Equal(t, string(monitoringv1alpha1.ReasonConfigured), configured.Reason)
+	assert.Equal(t, string(monitoringv1.ReasonConfigured), configured.Reason)
 	assert.Equal(t, "VMPodScrapes "+testBindingName+"-engine, "+testBindingName+"-proxy", configured.Message)
-	accepted := bindingCondition(t, c, monitoringv1alpha1.MonitoringBindingConditionAccepted)
+	accepted := bindingCondition(t, c, monitoringv1.MonitoringBindingConditionAccepted)
 	require.NotNil(t, accepted)
 	assert.Equal(t, metav1.ConditionTrue, accepted.Status, "core's Accepted condition survives the controller's apply")
 }
@@ -295,14 +295,14 @@ func TestReconcileReportsWhyNothingIsConfigured(t *testing.T) {
 		},
 	}
 	otherInstance := engineEndpoint()
-	otherInstance.PodSelector = map[string]string{monitoringv1alpha1.BindingInstanceLabel: "billing"}
+	otherInstance.PodSelector = map[string]string{monitoringv1.BindingInstanceLabel: "billing"}
 
 	tests := []struct {
 		name        string
-		destination *monitoringv1alpha1.MonitoringDestination
-		instance    *corev1alpha1.Instance
+		destination *monitoringv1.MonitoringDestination
+		instance    *oecorev1.Instance
 		funcs       *interceptor.Funcs
-		wantReason  monitoringv1alpha1.ConfiguredReason
+		wantReason  monitoringv1.ConfiguredReason
 		wantMessage string
 		wantRequeue bool
 	}{
@@ -310,51 +310,51 @@ func TestReconcileReportsWhyNothingIsConfigured(t *testing.T) {
 			name:        "destination parameters that cannot be decoded",
 			destination: testDestination(`{"vmPodScrapeLabels":"vmagent=main"}`),
 			instance:    testInstance(engineEndpoint()),
-			wantReason:  monitoringv1alpha1.ReasonRenderFailed,
+			wantReason:  monitoringv1.ReasonRenderFailed,
 			wantMessage: "MonitoringDestination vm-prod: decode parameters",
 		},
 		{
 			name:        "invalid scrape label in the destination",
 			destination: testDestination(`{"vmPodScrapeLabels":{"not a key":"x"}}`),
 			instance:    testInstance(engineEndpoint()),
-			wantReason:  monitoringv1alpha1.ReasonRenderFailed,
+			wantReason:  monitoringv1.ReasonRenderFailed,
 			wantMessage: `MonitoringDestination vm-prod: vmPodScrapeLabels: invalid key "not a key"`,
 		},
 		{
 			name:        "interval that is not a duration",
 			destination: testDestination(`{"interval":"often"}`),
 			instance:    testInstance(engineEndpoint()),
-			wantReason:  monitoringv1alpha1.ReasonRenderFailed,
+			wantReason:  monitoringv1.ReasonRenderFailed,
 			wantMessage: `MonitoringDestination vm-prod: interval "often" is not a Prometheus duration`,
 		},
 		{
 			name:        "destination gone",
 			instance:    testInstance(engineEndpoint()),
-			wantReason:  monitoringv1alpha1.ReasonRenderFailed,
+			wantReason:  monitoringv1.ReasonRenderFailed,
 			wantMessage: `get MonitoringDestination "vm-prod"`,
 		},
 		{
 			name:        "Instance publishes no endpoints",
 			destination: testDestination(""),
 			instance:    testInstance(),
-			wantReason:  monitoringv1alpha1.ReasonEndpointNotServing,
+			wantReason:  monitoringv1.ReasonEndpointNotServing,
 			wantMessage: "Instance orders publishes no metrics endpoints",
 		},
 		{
 			name:        "endpoint naming an unpublished credential profile",
 			destination: testDestination(""),
-			instance: testInstance(corev1alpha1.MetricsEndpoint{
+			instance: testInstance(oecorev1.MetricsEndpoint{
 				Component: "engine", Kind: "mysql", PodSelector: engineSelector(), Port: intstr.FromString("metrics"),
-				Auth: &corev1alpha1.MetricsEndpointAuth{CredentialProfile: qanProfile},
+				Auth: &oecorev1.MetricsEndpointAuth{CredentialProfile: qanProfile},
 			}),
-			wantReason:  monitoringv1alpha1.ReasonRenderFailed,
+			wantReason:  monitoringv1.ReasonRenderFailed,
 			wantMessage: `credential profile "queryAnalytics" is not published by the Instance`,
 		},
 		{
 			name:        "endpoint selecting the pods of another Instance",
 			destination: testDestination(""),
 			instance:    testInstance(otherInstance),
-			wantReason:  monitoringv1alpha1.ReasonRenderFailed,
+			wantReason:  monitoringv1.ReasonRenderFailed,
 			wantMessage: `component "engine": pod selector does not select core.openeverest.io/instance=orders`,
 		},
 		{
@@ -362,7 +362,7 @@ func TestReconcileReportsWhyNothingIsConfigured(t *testing.T) {
 			destination: testDestination(""),
 			instance:    testInstance(engineEndpoint()),
 			funcs:       noVMOperatorCRDs,
-			wantReason:  monitoringv1alpha1.ReasonApplyFailed,
+			wantReason:  monitoringv1.ReasonApplyFailed,
 			wantMessage: `the VictoriaMetrics Operator CRDs are not installed: apply VMPodScrape ` + testBindingName + `-engine: no matches for kind "VMPodScrape"`,
 			wantRequeue: true,
 		},
@@ -378,7 +378,7 @@ func TestReconcileReportsWhyNothingIsConfigured(t *testing.T) {
 
 			res := reconcileBinding(t, c)
 
-			configured := bindingCondition(t, c, monitoringv1alpha1.MonitoringBindingConditionConfigured)
+			configured := bindingCondition(t, c, monitoringv1.MonitoringBindingConditionConfigured)
 			require.NotNil(t, configured)
 			assert.Equal(t, metav1.ConditionFalse, configured.Status)
 			assert.Equal(t, string(tt.wantReason), configured.Reason)
@@ -397,12 +397,12 @@ func TestReconcileNotAccepted(t *testing.T) {
 	t.Parallel()
 
 	rejected := metav1.Condition{
-		Type: monitoringv1alpha1.MonitoringBindingConditionAccepted, Status: metav1.ConditionFalse, ObservedGeneration: 1,
-		Reason: monitoringv1alpha1.ReasonDestinationNotFound, Message: `MonitoringDestination "vm-prod" not found`, LastTransitionTime: metav1.Now(),
+		Type: monitoringv1.MonitoringBindingConditionAccepted, Status: metav1.ConditionFalse, ObservedGeneration: 1,
+		Reason: monitoringv1.ReasonDestinationNotFound, Message: `MonitoringDestination "vm-prod" not found`, LastTransitionTime: metav1.Now(),
 	}
-	previously := func(reason monitoringv1alpha1.ConfiguredReason) metav1.Condition {
+	previously := func(reason monitoringv1.ConfiguredReason) metav1.Condition {
 		return metav1.Condition{
-			Type: monitoringv1alpha1.MonitoringBindingConditionConfigured, Status: reason.Status(), ObservedGeneration: 1,
+			Type: monitoringv1.MonitoringBindingConditionConfigured, Status: reason.Status(), ObservedGeneration: 1,
 			Reason: string(reason), LastTransitionTime: metav1.Now(),
 		}
 	}
@@ -417,83 +417,83 @@ func TestReconcileNotAccepted(t *testing.T) {
 		generation  int64
 		live        []client.Object
 		wantStatus  metav1.ConditionStatus
-		wantReason  monitoringv1alpha1.ConfiguredReason
+		wantReason  monitoringv1.ConfiguredReason
 		wantMessage string
 	}{
 		{
 			name:        "core has not decided yet",
 			wantStatus:  metav1.ConditionUnknown,
-			wantReason:  monitoringv1alpha1.ReasonPending,
+			wantReason:  monitoringv1.ReasonPending,
 			wantMessage: "waiting for the binding to be accepted",
 		},
 		{
 			name:        "accepted for an older generation",
 			conditions:  []metav1.Condition{acceptedCondition(0)},
 			wantStatus:  metav1.ConditionUnknown,
-			wantReason:  monitoringv1alpha1.ReasonPending,
+			wantReason:  monitoringv1.ReasonPending,
 			wantMessage: "waiting for the binding to be accepted",
 		},
 		{
 			name:        "rejected by core",
 			conditions:  []metav1.Condition{rejected},
 			wantStatus:  metav1.ConditionFalse,
-			wantReason:  monitoringv1alpha1.ReasonNotAccepted,
+			wantReason:  monitoringv1.ReasonNotAccepted,
 			wantMessage: notAccepted,
 		},
 		{
 			name:        "rejected after it was configured",
-			conditions:  []metav1.Condition{rejected, previously(monitoringv1alpha1.ReasonConfigured)},
+			conditions:  []metav1.Condition{rejected, previously(monitoringv1.ReasonConfigured)},
 			live:        []client.Object{ownedVMPodScrape(testBindingName+"-engine", testBindingUID)},
 			wantStatus:  metav1.ConditionUnknown,
-			wantReason:  monitoringv1alpha1.ReasonRetained,
+			wantReason:  monitoringv1.ReasonRetained,
 			wantMessage: retainedRejected,
 		},
 		{
 			name:        "still rejected",
-			conditions:  []metav1.Condition{rejected, previously(monitoringv1alpha1.ReasonRetained)},
+			conditions:  []metav1.Condition{rejected, previously(monitoringv1.ReasonRetained)},
 			live:        []client.Object{ownedVMPodScrape(testBindingName+"-engine", testBindingUID)},
 			wantStatus:  metav1.ConditionUnknown,
-			wantReason:  monitoringv1alpha1.ReasonRetained,
+			wantReason:  monitoringv1.ReasonRetained,
 			wantMessage: retainedRejected,
 		},
 		{
 			name:        "rejected while a render failure kept the earlier VMPodScrapes",
-			conditions:  []metav1.Condition{rejected, previously(monitoringv1alpha1.ReasonRenderFailed)},
+			conditions:  []metav1.Condition{rejected, previously(monitoringv1.ReasonRenderFailed)},
 			live:        []client.Object{ownedVMPodScrape(testBindingName+"-engine", testBindingUID)},
 			wantStatus:  metav1.ConditionUnknown,
-			wantReason:  monitoringv1alpha1.ReasonRetained,
+			wantReason:  monitoringv1.ReasonRetained,
 			wantMessage: retainedRejected,
 		},
 		{
 			name:        "rejected after an EndpointNotServing that left VMPodScrapes behind",
-			conditions:  []metav1.Condition{rejected, previously(monitoringv1alpha1.ReasonEndpointNotServing)},
+			conditions:  []metav1.Condition{rejected, previously(monitoringv1.ReasonEndpointNotServing)},
 			live:        []client.Object{ownedVMPodScrape(testBindingName+"-engine", testBindingUID)},
 			wantStatus:  metav1.ConditionUnknown,
-			wantReason:  monitoringv1alpha1.ReasonRetained,
+			wantReason:  monitoringv1.ReasonRetained,
 			wantMessage: retainedRejected,
 		},
 		{
 			name:        "new generation not evaluated yet",
-			conditions:  []metav1.Condition{acceptedCondition(1), previously(monitoringv1alpha1.ReasonConfigured)},
+			conditions:  []metav1.Condition{acceptedCondition(1), previously(monitoringv1.ReasonConfigured)},
 			generation:  2,
 			live:        []client.Object{ownedVMPodScrape(testBindingName+"-engine", testBindingUID)},
 			wantStatus:  metav1.ConditionUnknown,
-			wantReason:  monitoringv1alpha1.ReasonRetained,
+			wantReason:  monitoringv1.ReasonRetained,
 			wantMessage: "keeping the VMPodScrapes while the binding is not accepted (not evaluated yet)",
 		},
 		{
 			name:        "rejected after it was configured, VMPodScrapes already gone",
-			conditions:  []metav1.Condition{rejected, previously(monitoringv1alpha1.ReasonConfigured)},
+			conditions:  []metav1.Condition{rejected, previously(monitoringv1.ReasonConfigured)},
 			wantStatus:  metav1.ConditionFalse,
-			wantReason:  monitoringv1alpha1.ReasonNotAccepted,
+			wantReason:  monitoringv1.ReasonNotAccepted,
 			wantMessage: notAccepted,
 		},
 		{
 			name:        "rejected, only another binding's VMPodScrapes exist",
-			conditions:  []metav1.Condition{rejected, previously(monitoringv1alpha1.ReasonConfigured)},
+			conditions:  []metav1.Condition{rejected, previously(monitoringv1.ReasonConfigured)},
 			live:        []client.Object{ownedVMPodScrape("orders-vm-0000000-engine", "other")},
 			wantStatus:  metav1.ConditionFalse,
-			wantReason:  monitoringv1alpha1.ReasonNotAccepted,
+			wantReason:  monitoringv1.ReasonNotAccepted,
 			wantMessage: notAccepted,
 		},
 	}
@@ -510,7 +510,7 @@ func TestReconcileNotAccepted(t *testing.T) {
 
 			reconcileBinding(t, c)
 
-			configured := bindingCondition(t, c, monitoringv1alpha1.MonitoringBindingConditionConfigured)
+			configured := bindingCondition(t, c, monitoringv1.MonitoringBindingConditionConfigured)
 			require.NotNil(t, configured)
 			assert.Equal(t, tt.wantStatus, configured.Status)
 			assert.Equal(t, string(tt.wantReason), configured.Reason)
@@ -536,26 +536,26 @@ func TestReconcileLeavesVMPodScrapesAloneWhenItCannotRender(t *testing.T) {
 	unpublished.Status.Monitoring = nil
 	tests := []struct {
 		name        string
-		destination *monitoringv1alpha1.MonitoringDestination
-		instance    *corev1alpha1.Instance
+		destination *monitoringv1.MonitoringDestination
+		instance    *oecorev1.Instance
 		funcs       *interceptor.Funcs
-		wantReason  monitoringv1alpha1.ConfiguredReason
+		wantReason  monitoringv1.ConfiguredReason
 		wantMessage string
 	}{
 		{
 			name:        "destination parameters broke",
 			destination: testDestination(`{"interval":"often"}`),
 			instance:    testInstance(engineEndpoint(), proxyEndpoint()),
-			wantReason:  monitoringv1alpha1.ReasonRenderFailed,
+			wantReason:  monitoringv1.ReasonRenderFailed,
 			wantMessage: `MonitoringDestination vm-prod: interval "often" is not a Prometheus duration`,
 		},
 		{
 			name:        "endpoint that cannot be rendered",
 			destination: testDestination(""),
-			instance: testInstance(engineEndpoint(), corev1alpha1.MetricsEndpoint{
+			instance: testInstance(engineEndpoint(), oecorev1.MetricsEndpoint{
 				Component: "proxy", Kind: "haproxy", PodSelector: proxyEndpoint().PodSelector,
 			}),
-			wantReason:  monitoringv1alpha1.ReasonRenderFailed,
+			wantReason:  monitoringv1.ReasonRenderFailed,
 			wantMessage: `component "proxy": metrics endpoint has no port`,
 		},
 		{
@@ -563,14 +563,14 @@ func TestReconcileLeavesVMPodScrapesAloneWhenItCannotRender(t *testing.T) {
 			destination: testDestination(""),
 			instance:    testInstance(engineEndpoint()),
 			funcs:       writeRejected,
-			wantReason:  monitoringv1alpha1.ReasonApplyFailed,
+			wantReason:  monitoringv1.ReasonApplyFailed,
 			wantMessage: "admission webhook denied the request",
 		},
 		{
 			name:        "sources not published",
 			destination: testDestination(""),
 			instance:    unpublished,
-			wantReason:  monitoringv1alpha1.ReasonEndpointNotServing,
+			wantReason:  monitoringv1.ReasonEndpointNotServing,
 			wantMessage: "Instance orders has not published monitoring sources yet",
 		},
 	}
@@ -585,7 +585,7 @@ func TestReconcileLeavesVMPodScrapesAloneWhenItCannotRender(t *testing.T) {
 
 			reconcileBinding(t, c)
 
-			configured := bindingCondition(t, c, monitoringv1alpha1.MonitoringBindingConditionConfigured)
+			configured := bindingCondition(t, c, monitoringv1.MonitoringBindingConditionConfigured)
 			require.NotNil(t, configured)
 			assert.Equal(t, string(tt.wantReason), configured.Reason)
 			assert.Contains(t, configured.Message, tt.wantMessage)
@@ -600,29 +600,29 @@ func TestReconcileIgnoresBindingsItDoesNotServe(t *testing.T) {
 
 	tests := []struct {
 		name    string
-		binding func(b *monitoringv1alpha1.MonitoringBinding)
+		binding func(b *monitoringv1.MonitoringBinding)
 	}{
 		{
 			name: "binding of a class that does not exist",
-			binding: func(b *monitoringv1alpha1.MonitoringBinding) {
-				b.Labels[monitoringv1alpha1.BindingClassLabel] = "prometheus"
+			binding: func(b *monitoringv1.MonitoringBinding) {
+				b.Labels[monitoringv1.BindingClassLabel] = "prometheus"
 			},
 		},
 		{
 			name: "binding of a class of another controller",
-			binding: func(b *monitoringv1alpha1.MonitoringBinding) {
-				b.Labels[monitoringv1alpha1.BindingClassLabel] = "victoriametrics-other"
+			binding: func(b *monitoringv1.MonitoringBinding) {
+				b.Labels[monitoringv1.BindingClassLabel] = "victoriametrics-other"
 			},
 		},
 		{
 			name: "ProviderManaged binding",
-			binding: func(b *monitoringv1alpha1.MonitoringBinding) {
-				b.Spec.ExecutionMode = corev1alpha1.MonitoringExecutionModeProviderManaged
+			binding: func(b *monitoringv1.MonitoringBinding) {
+				b.Spec.ExecutionMode = oecorev1.MonitoringExecutionModeProviderManaged
 			},
 		},
 		{
 			name:    "execution mode not resolved yet",
-			binding: func(b *monitoringv1alpha1.MonitoringBinding) { b.Spec.ExecutionMode = "" },
+			binding: func(b *monitoringv1.MonitoringBinding) { b.Spec.ExecutionMode = "" },
 		},
 	}
 	for _, tt := range tests {
@@ -635,7 +635,7 @@ func TestReconcileIgnoresBindingsItDoesNotServe(t *testing.T) {
 			res := reconcileBinding(t, c)
 
 			assert.Zero(t, res)
-			assert.Nil(t, bindingCondition(t, c, monitoringv1alpha1.MonitoringBindingConditionConfigured))
+			assert.Nil(t, bindingCondition(t, c, monitoringv1.MonitoringBindingConditionConfigured))
 			assert.Empty(t, liveVMPodScrapes(t, c))
 		})
 	}
@@ -654,9 +654,9 @@ func TestReconcilePrunesVMPodScrapesOfComponentsNoLongerPublished(t *testing.T) 
 	reconcileBinding(t, c)
 	require.Len(t, liveVMPodScrapes(t, c), 3)
 
-	in := &corev1alpha1.Instance{}
+	in := &oecorev1.Instance{}
 	require.NoError(t, c.Get(ctx, client.ObjectKey{Namespace: testNamespace, Name: "orders"}, in))
-	in.Status.Monitoring.Sources.Metrics = []corev1alpha1.MetricsEndpoint{engineEndpoint()}
+	in.Status.Monitoring.Sources.Metrics = []oecorev1.MetricsEndpoint{engineEndpoint()}
 	require.NoError(t, c.Status().Update(ctx, in))
 	reconcileBinding(t, c)
 
@@ -664,7 +664,7 @@ func TestReconcilePrunesVMPodScrapesOfComponentsNoLongerPublished(t *testing.T) 
 	assert.Len(t, live, 2)
 	assert.Contains(t, live, testBindingName+"-engine")
 	assert.Contains(t, live, "orders-vm-0000000-proxy", "VMPodScrapes of other bindings are left alone")
-	configured := bindingCondition(t, c, monitoringv1alpha1.MonitoringBindingConditionConfigured)
+	configured := bindingCondition(t, c, monitoringv1.MonitoringBindingConditionConfigured)
 	require.NotNil(t, configured)
 	assert.Equal(t, "VMPodScrapes "+testBindingName+"-engine", configured.Message)
 }
@@ -684,8 +684,8 @@ func TestReconcilePrunesEveryVMPodScrapeWhenTheInstancePublishesNone(t *testing.
 	reconcileBinding(t, c)
 
 	assert.Equal(t, []string{"orders-vm-0000000-proxy"}, slices.Collect(maps.Keys(liveVMPodScrapes(t, c))))
-	configured := bindingCondition(t, c, monitoringv1alpha1.MonitoringBindingConditionConfigured)
+	configured := bindingCondition(t, c, monitoringv1.MonitoringBindingConditionConfigured)
 	require.NotNil(t, configured)
-	assert.Equal(t, string(monitoringv1alpha1.ReasonEndpointNotServing), configured.Reason)
+	assert.Equal(t, string(monitoringv1.ReasonEndpointNotServing), configured.Reason)
 	assert.Equal(t, "Instance orders publishes no metrics endpoints", configured.Message)
 }

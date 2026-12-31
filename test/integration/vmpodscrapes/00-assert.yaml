@@ -1,5 +1,5 @@
 # The chart's class, claimed by the controller.
-apiVersion: monitoring.openeverest.io/v1alpha1
+apiVersion: monitoring.openeverest.io/v1
 kind: MonitoringClass
 metadata:
   name: victoriametrics
@@ -7,7 +7,7 @@ spec:
   controllerName: openeverest.io/monitoring-victoriametrics
   extensionManaged:
     requires:
-      metrics: true
+      metrics: {}
   authModes:
     - name: Anonymous
 status:
