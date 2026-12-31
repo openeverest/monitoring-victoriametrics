@@ -25,6 +25,7 @@ per database component, which the VMAgent you already run picks up through its
 
 | monitoring-victoriametrics | OpenEverest | VictoriaMetrics Operator |
 |---|---|---|
+| `0.3.x` | `2.0.0-rc.1` | `v0.75.x` |
 | `0.2.x` | `2.0.0-alpha.2` | `v0.75.x` |
 | `0.1.x` | `2.0.0-dev.5` | `v0.75.x` |
 
